@@ -21,18 +21,21 @@ struct PegView: View {
                 if peg == Code.missing {
                     pegShape
                 }
-                Text(peg.string)
-                    .font(Font.largeTitle)
+                if peg.first != "#" {
+                    Text(peg)
+                        .font(Font.largeTitle)
+                        .animation(nil)
+                }
             }
             .contentShape(pegShape)
             .aspectRatio(1, contentMode: .fit)
-            .foregroundStyle(peg.color)
+            .foregroundStyle(Color(hex: peg) ?? .clear)
         }
 }
 
 #Preview {
     PegView(
-        peg: Peg.color(.red),
+        peg: Color.blue.hex()
     )
     .padding()
 }

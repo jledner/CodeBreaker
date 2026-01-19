@@ -8,32 +8,37 @@
 
 import Foundation
 import SwiftUI
+import SwiftData
 
-struct Code {
-    var kind: Kind
+@Model class Code {
+    var _kind: String = Kind.unknown.description
+    
+    var kind: Kind {
+        get { return Kind(_kind) }
+        set { _kind = newValue.description }
+    }
+    
     var pegs: [Peg]
     
     init(kind: Kind, numPegs: Int) {
-        self.kind = kind
         self.pegs = Array(repeating: Peg.missing, count: numPegs)
+        self.kind = kind
     }
     
-    static var missing: Peg = .missing
-    
-    enum Kind : Equatable {
-        case guess
-        case attempt([Match])
-        case master(isHidden: Bool)
-        case unknown
+    init(kind: Kind, pegs: [Peg]) {
+        self.pegs = pegs
+        self.kind = kind
     }
     
-    mutating func randomize(from pegChoices: [Peg], for numPegs: Int) {
+    static var missing: Peg = ""
+        
+    func randomize(from pegChoices: [Peg], for numPegs: Int) {
         for index in 0..<numPegs {
             pegs[index] = pegChoices.randomElement() ?? Peg.missing
         }
     }
     
-    mutating func reset(){
+    func reset(){
         pegs = Array(repeating: Code.missing, count: pegs.count)
     }
     
@@ -75,4 +80,10 @@ struct Code {
             }
         }
     }
+}
+
+enum Match: String {
+    case nomatch
+    case exact
+    case inexact
 }

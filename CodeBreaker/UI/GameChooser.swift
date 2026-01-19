@@ -8,8 +8,24 @@
 import SwiftUI
 
 struct GameChooser: View {
+    // MARK: Data Owned by Me
+    @State private var games: [CodeBreaker] =  []
+    @State private var selection: CodeBreaker? = nil
+    
     var body: some View {
-        Text(/*@START_MENU_TOKEN@*/"Hello, World!"/*@END_MENU_TOKEN@*/)
+        NavigationSplitView(columnVisibility: .constant(.all)) {
+            GameList(selection: $selection)
+            .navigationTitle("Code Breaker")
+        } detail: {
+            if let selection {
+                CodeBreakerView(game: selection)
+                    .navigationTitle(selection.name)
+                    .navigationBarTitleDisplayMode(.inline)
+            } else {
+                Text("Choose a game!")
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
     }
 }
 

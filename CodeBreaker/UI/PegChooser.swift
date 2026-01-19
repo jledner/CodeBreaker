@@ -11,6 +11,9 @@ struct PegChooser: View {
     // MARK: Data In
     let choices: [Peg]
     
+    // MARK: Data Owned by Me
+    static let maxHeight: CGFloat = 90
+    
     // MARK: Data Out Function
     let onChoose: ((Peg) -> Void)?
     

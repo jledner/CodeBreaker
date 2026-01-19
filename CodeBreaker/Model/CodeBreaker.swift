@@ -7,93 +7,75 @@
 
 import Foundation
 import SwiftUI
+import SwiftData
+
+typealias Peg = String
 
 extension Peg {
-    var color: Color {
-        switch self {
-        case .color(let c): return c
-        case .emoji: return .white
-        case .missing: return .clear
+    static let missing: Peg = ""
+}
+
+@Model class CodeBreaker {
+    @Relationship(deleteRule: .cascade) var masterCode: Code
+    @Relationship(deleteRule: .cascade) var guess: Code
+    @Relationship(deleteRule: .cascade) var attempts: [Code] = []
+    var pegChoices: [Peg]
+    var name: String
+    @Transient var startTime: Date?
+    var endTime: Date?
+    var elapsedTime: TimeInterval = 0
+    
+    func startTimer() {
+        if startTime == nil, !isOver {
+            startTime = .now
+            elapsedTime += 0.00001
         }
     }
     
-    var string: String {
-        switch self {
-        case .color: return ""
-        case .emoji(let s): return s
-        case .missing: return ""
+    func pauseTimer() {
+        if let startTime {
+            elapsedTime += Date.now.timeIntervalSince(startTime)
         }
+        startTime = nil
     }
-}
-
-enum Peg: Equatable, Hashable {
-    case color(Color)
-    case emoji(String)
-    case missing
-}
-
-enum GameType: CaseIterable {
-    case color
-    case emoji
-}
-
-struct CodeBreaker {
-    var gameType: GameType
-    var masterCode: Code
-    var guess: Code
-    var attempts: [Code] = []
-    var pegChoices: [Peg]
     
     var isOver: Bool {
-        attempts.last?.pegs == masterCode.pegs
+        attempts.first?.pegs == masterCode.pegs
     }
     
     /// MARK - Initialize to color game when no arguments are provided
-    init(numPegs: Int) {
-        gameType = .color
-        pegChoices = [.red, .green, .blue, .yellow].map { Peg.color($0) }
-        masterCode = Code(kind: .master(isHidden: true), numPegs: numPegs)
-        guess = Code(kind: .guess, numPegs: numPegs)
-        masterCode.randomize(from: pegChoices, for: numPegs)
-        print(masterCode)
+    
+    init(name: String = "Code Breaker", pegChoices: [Peg], numPegs: Int = 4) {
+
+        self.pegChoices = pegChoices
+        self.name = name
+        masterCode = Code(kind: .master(isHidden: true), numPegs: pegChoices.count)
+        guess = Code(kind: .guess, numPegs: pegChoices.count)
+        masterCode.randomize(from: pegChoices, for: pegChoices.count)
+        print(masterCode.pegs)
     }
     
-//    /// MARK - Initialize to emoji game when array of strings is provided as argument
-//    init(numPegs: Int, emojis: [String]) {
-//        gameType = .emoji
-//        pegChoices = emojis.map { Peg.emoji($0) }
-//        masterCode = Code(kind: .master(isHidden: true), numPegs: numPegs)
-//        guess = Code(kind: .guess, numPegs: numPegs)
-//        masterCode.randomize(from: pegChoices, for: numPegs)
-//        print(masterCode)
-//    }
-//    
-//    /// MARK - Initialize to color game when array of colors is provided as argument
-//    init(numPegs: Int, colors: [Color]) {
-//        gameType = .color
-//        pegChoices = colors.map { Peg.color($0) }
-//        masterCode = Code(kind: .master(isHidden: true), numPegs: numPegs)
-//        guess = Code(kind: .guess, numPegs: numPegs)
-//        masterCode.randomize(from: pegChoices, for: numPegs)
-//        print(masterCode)
-//    }
-    
-    mutating func attemptGuess(){
-        var attempt = guess
-        let missingPegs: [Peg] = Array(repeating: Peg.missing, count: pegChoices.count)
+    func attemptGuess(){
+        let attempt = Code(
+            kind: .attempt(guess.match(against: masterCode)),
+            pegs: guess.pegs
+        )
+        let missingPegs: [Peg] = Array(repeating: Color.clear.hex(), count: pegChoices.count)
         let alreadyAttempted = attempts.first(where: {$0.pegs == attempt.pegs})
         
         if alreadyAttempted == nil, attempt.pegs != missingPegs {
             attempt.kind = .attempt(guess.match(against: masterCode))
-            attempts.append(attempt)
+            attempts.insert(attempt, at: 0)
         }
         if isOver {
             masterCode.kind = .master(isHidden: false)
+            endTime = .now
+            pauseTimer()
         }
         guess.reset()
     }
     
-    mutating func changeGuessPeg(at index: Int) {
+    func changeGuessPeg(at index: Int) {
         let existingPeg = guess.pegs[index]
         if let indexOfExistingPegInPegChoicesArray = pegChoices.firstIndex(of: existingPeg) {
             let newPeg = pegChoices[(indexOfExistingPegInPegChoicesArray + 1) % pegChoices.count]
@@ -104,27 +86,21 @@ struct CodeBreaker {
         }
     }
     
-    mutating func setGuessPeg(_ peg: Peg, at index: Int) {
+    func setGuessPeg(_ peg: Peg, at index: Int) {
         guard guess.pegs.indices.contains(index) else { return }
         guess.pegs[index] = peg
     }
     
-    mutating func restartGame() {
+    func restartGame() {
         let numPegs = Int.random(in: 3...6)
-        self.gameType = GameType.allCases.randomElement()!
-        if (self.gameType == .color) {
-            self.pegChoices = [.red, .green, .blue, .yellow].map { Peg.color($0) }
-        }
-        else {
-            self.pegChoices = ["🐶", "🐱", "🐭", "🐹"].map { Peg.emoji($0) }
-        }
+        self.pegChoices = [Color.red, .green, .blue, .yellow].map { $0.hex() }
         self.masterCode = Code(kind: .master(isHidden: true), numPegs: numPegs)
         masterCode.randomize(from: pegChoices, for: numPegs)
         print(masterCode)
         guess.pegs = Array(repeating: Peg.missing, count: numPegs)
         attempts.removeAll()
+        startTime = .now
+        endTime = nil
+        elapsedTime = 0
     }
 }
-
-
-

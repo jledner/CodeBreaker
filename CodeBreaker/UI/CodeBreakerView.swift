@@ -8,59 +8,94 @@
 import SwiftUI
 
 struct CodeBreakerView: View {
+    // MARK: Data In
+    @Environment(\.scenePhase) var scenePhase
     
-    // MARK: Data in
-    @Environment(\.words) var words
+    // MARK: Data Shared with Me
+    let game: CodeBreaker
     
     // MARK: Data Owned By Me
-    @State private var game = CodeBreaker(numPegs: 6)
     @State private var selection: Int = 0
+    @State private var restarting = false
+    @State private var hideMostRecentMarkets = false
     
     // MARK: - Body
     
     var body: some View {
         VStack {
             CodeView(code: game.masterCode)
-            ScrollView {
-                if !game.isOver {
-                    CodeView(code: game.guess, selection: $selection) {
-                        guessButton
+                .transaction { transaction in
+                    if game.masterCode.isHidden {
+                        transaction.animation = nil
                     }
                 }
-                ForEach(game.attempts.indices.reversed(), id: \.self) { index in
-                    CodeView(code: game.attempts[index]) {
-                        if let matches = game.attempts[index].matches {
+            ScrollView {
+                if !game.isOver || restarting {
+                    CodeView(code: game.guess, selection: $selection) {
+                        Button("Guess", action: guess)
+                            .flexibleSystemFont(minimum: 15)
+                    }
+                    .animation(nil, value: game.attempts.count)
+                    .opacity(restarting ? 0 : 1)
+                }
+                ForEach(game.attempts, id: \.pegs) { attempt in
+                    CodeView(code: attempt) {
+                        let showMarkers = !hideMostRecentMarkets || attempt.pegs == game.attempts.first?.pegs
+                        if showMarkers,let matches = attempt.matches {
                             MatchMarkers(matches: matches)
                         }
                     }
+                    .transition(.attempt(game.isOver))
                 }
             }
-            PegChooser(choices: game.pegChoices) { peg in
-                game.setGuessPeg(peg, at: selection)
-                selection = (selection + 1) % game.masterCode.pegs.count
+            if !game.isOver {
+                PegChooser(choices: game.pegChoices, onChoose: changePegAtSelection)
+                    .transition(.pegChooser)
+                    .frame(maxHeight: PegChooser.maxHeight)
             }
-            restartGame
+        }
+        .trackElapsedTime(in: game)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                restartGame
+            }
+            ToolbarItem {
+                ElapsedTime(startTime: game.startTime, endTime: game.endTime, elapsedTime: game.elapsedTime)
+                    .monospaced()
+                    .lineLimit(1)
+            }
         }
         .padding()
     }
-
+        
     
-    var guessButton: some View {
-        Button("Guess") {
-            withAnimation {
-                game.attemptGuess()
-                selection = 0
+    func changePegAtSelection(to peg: Peg) {
+        game.setGuessPeg(peg, at: selection)
+        selection = (selection + 1) % game.masterCode.pegs.count
+    }
+
+    func guess() {
+        withAnimation(.guess) {
+            game.attemptGuess()
+            selection = 0
+            hideMostRecentMarkets = true
+        } completion: {
+            withAnimation(.guess) {
+                hideMostRecentMarkets = false
             }
-            print("random word = \(words.random(length: 5) ?? "none")")
         }
-        .font(.system(size: GuessButton.maxFontSize))
-        .minimumScaleFactor(GuessButton.scaleFactor)
     }
     
     var restartGame: some View {
-        Button("Restart Game") {
-            withAnimation {
-                game.restartGame()
+        Button("Restart Game", systemImage: "arrow.circlepath") {
+            withAnimation(.restart) {
+                restarting = true
+            } completion: {
+                withAnimation(.restart) {
+                    game.restartGame()
+                    selection = 0
+                    restarting = false
+                }
             }
         }
         .font(.system(size: RestartGameButton.minFontSize))
@@ -82,12 +117,53 @@ struct CodeBreakerView: View {
 
 }
 
-extension Color {
-    static func gray(_ brightness: CGFloat) -> Color {
-        return Color(hue: 148/360, saturation: 0, brightness: brightness)
+extension View {
+    func trackElapsedTime(in game: CodeBreaker) -> some View {
+        self.modifier(ElapsedTimeTracker(game: game))
+    }
+}
+
+extension CodeBreaker {
+    convenience init(name: String = "Code Breaker", pegChoices: [Color]) {
+        self.init(name: name, pegChoices: pegChoices.map { $0.hex() })
+    }
+    
+    var pegColorChoices: [Color] {
+        get { pegChoices.map { Color(hex: $0) ?? .clear }}
+        set { pegChoices = newValue.map { $0.hex() }}
+    }
+}
+
+struct ElapsedTimeTracker: ViewModifier {
+    @Environment(\.scenePhase) var scenePhase
+    let game: CodeBreaker
+    
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                game.startTimer()
+            }
+            .onDisappear {
+                game.pauseTimer()
+            }
+            .onChange(of: game) { oldGame, newGame in
+                oldGame.pauseTimer()
+                newGame.startTimer()
+            }
+            .onChange(of: scenePhase) {
+                switch scenePhase {
+                case .active: game.startTimer()
+                case .background: game.pauseTimer()
+                default: break
+                }
+            }
+
     }
 }
 
 #Preview {
-    CodeBreakerView()
+    @Previewable @State var game = CodeBreaker(pegChoices: [.blue, .red, .gray])
+    NavigationStack {
+        CodeBreakerView(game: game)
+    }
 }
