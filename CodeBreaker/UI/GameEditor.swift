@@ -69,7 +69,7 @@ struct GameEditor: View {
     }
 }
 
-#Preview {
+#Preview(traits: .swiftData) {
     @Previewable var game = CodeBreaker(name: "Preview", pegChoices: [.orange, .green, .blue, .brown])
     GameEditor(game: game) {
         print("game name changed to \(game.name)")

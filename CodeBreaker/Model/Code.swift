@@ -12,13 +12,13 @@ import SwiftData
 
 @Model class Code {
     var _kind: String = Kind.unknown.description
+    var pegs: [Peg]
+    var timestamp = Date.now
     
     var kind: Kind {
         get { return Kind(_kind) }
         set { _kind = newValue.description }
     }
-    
-    var pegs: [Peg]
     
     init(kind: Kind, numPegs: Int) {
         self.pegs = Array(repeating: Peg.missing, count: numPegs)
@@ -57,7 +57,7 @@ import SwiftData
     }
     
     func match(against otherCode: Code) -> [Match] {
-        var pegsToMatch = otherCode.pegs
+        var pegsToMatch = Array(otherCode.pegs)
         
         let backwardsExactMatches = pegs.indices.reversed().map { index in
             if pegsToMatch.count > index, pegsToMatch[index] == pegs[index] {

@@ -18,12 +18,28 @@ extension Peg {
 @Model class CodeBreaker {
     @Relationship(deleteRule: .cascade) var masterCode: Code
     @Relationship(deleteRule: .cascade) var guess: Code
-    @Relationship(deleteRule: .cascade) var attempts: [Code] = []
+    @Relationship(deleteRule: .cascade) var _attempts: [Code] = []
     var pegChoices: [Peg]
     var name: String
     @Transient var startTime: Date?
     var endTime: Date?
     var elapsedTime: TimeInterval = 0
+    var lastAttemptDate: Date? = Date.now
+    var isOver: Bool = false
+    
+    var attempts: [Code] {
+        get {_attempts.sorted { $0.timestamp > $1.timestamp } }
+        set {_attempts = newValue }
+    }
+    
+    init(name: String = "Code Breaker", pegChoices: [Peg], numPegs: Int = 4) {
+        self.pegChoices = pegChoices
+        self.name = name
+        masterCode = Code(kind: .master(isHidden: true), numPegs: pegChoices.count)
+        guess = Code(kind: .guess, numPegs: pegChoices.count)
+        masterCode.randomize(from: pegChoices, for: pegChoices.count)
+        print(masterCode.pegs)
+    }
     
     func startTimer() {
         if startTime == nil, !isOver {
@@ -39,26 +55,15 @@ extension Peg {
         startTime = nil
     }
     
-    var isOver: Bool {
-        attempts.first?.pegs == masterCode.pegs
-    }
-    
-    /// MARK - Initialize to color game when no arguments are provided
-    
-    init(name: String = "Code Breaker", pegChoices: [Peg], numPegs: Int = 4) {
-
-        self.pegChoices = pegChoices
-        self.name = name
-        masterCode = Code(kind: .master(isHidden: true), numPegs: pegChoices.count)
-        guess = Code(kind: .guess, numPegs: pegChoices.count)
-        masterCode.randomize(from: pegChoices, for: pegChoices.count)
-        print(masterCode.pegs)
+    func updateElapsedTime() {
+        pauseTimer()
+        startTimer()
     }
     
     func attemptGuess(){
         let attempt = Code(
             kind: .attempt(guess.match(against: masterCode)),
-            pegs: guess.pegs
+            pegs: Array(guess.pegs)
         )
         let missingPegs: [Peg] = Array(repeating: Color.clear.hex(), count: pegChoices.count)
         let alreadyAttempted = attempts.first(where: {$0.pegs == attempt.pegs})
@@ -66,12 +71,15 @@ extension Peg {
         if alreadyAttempted == nil, attempt.pegs != missingPegs {
             attempt.kind = .attempt(guess.match(against: masterCode))
             attempts.insert(attempt, at: 0)
+            lastAttemptDate = .now
         }
-        if isOver {
+        if attempts.first?.pegs == masterCode.pegs {
+            isOver = true
             masterCode.kind = .master(isHidden: false)
             endTime = .now
             pauseTimer()
         }
+        print("Guess Pegs: \(getColors(from: guess.pegs))")
         guess.reset()
     }
     
@@ -93,14 +101,15 @@ extension Peg {
     
     func restartGame() {
         let numPegs = Int.random(in: 3...6)
-        self.pegChoices = [Color.red, .green, .blue, .yellow].map { $0.hex() }
         self.masterCode = Code(kind: .master(isHidden: true), numPegs: numPegs)
+        print("Peg choices: \(getColors(from: pegChoices))")
         masterCode.randomize(from: pegChoices, for: numPegs)
-        print(masterCode)
+        print("Masterr code pegs: \(getColors(from: masterCode.pegs))")
         guess.pegs = Array(repeating: Peg.missing, count: numPegs)
         attempts.removeAll()
         startTime = .now
         endTime = nil
         elapsedTime = 0
+        isOver = false
     }
 }

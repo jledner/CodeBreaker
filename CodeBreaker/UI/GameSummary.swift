@@ -22,8 +22,7 @@ struct GameSummary: View {
     }
 }
 
-#Preview {
-    List {
+#Preview(traits: .swiftData) {    List {
         GameSummary(game: CodeBreaker(name: "Preview", pegChoices: [.orange, .green, .blue, .brown]))
     }
     List {

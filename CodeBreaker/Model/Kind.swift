@@ -19,7 +19,7 @@ enum Kind: Equatable, CustomStringConvertible {
         case .guess:
             return "guess"
         case .attempt(let matches):
-            let matchStr = matches.map { $0.rawValue }.joined(separator: ", ")
+            let matchStr = matches.map { $0.rawValue }.joined(separator: ",")
             return "attempt(\(matchStr))"
         case .unknown:
             return "unknown"

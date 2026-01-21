@@ -117,11 +117,6 @@ struct CodeBreakerView: View {
 
 }
 
-extension View {
-    func trackElapsedTime(in game: CodeBreaker) -> some View {
-        self.modifier(ElapsedTimeTracker(game: game))
-    }
-}
 
 extension CodeBreaker {
     convenience init(name: String = "Code Breaker", pegChoices: [Color]) {
@@ -134,34 +129,7 @@ extension CodeBreaker {
     }
 }
 
-struct ElapsedTimeTracker: ViewModifier {
-    @Environment(\.scenePhase) var scenePhase
-    let game: CodeBreaker
-    
-    func body(content: Content) -> some View {
-        content
-            .onAppear {
-                game.startTimer()
-            }
-            .onDisappear {
-                game.pauseTimer()
-            }
-            .onChange(of: game) { oldGame, newGame in
-                oldGame.pauseTimer()
-                newGame.startTimer()
-            }
-            .onChange(of: scenePhase) {
-                switch scenePhase {
-                case .active: game.startTimer()
-                case .background: game.pauseTimer()
-                default: break
-                }
-            }
-
-    }
-}
-
-#Preview {
+#Preview(traits: .swiftData) {
     @Previewable @State var game = CodeBreaker(pegChoices: [.blue, .red, .gray])
     NavigationStack {
         CodeBreakerView(game: game)
